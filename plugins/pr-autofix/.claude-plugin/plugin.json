@@ -1,0 +1,7 @@
+{
+  "name": "pr-autofix",
+  "description": "Turns on PR auto-fix for every pull request Claude opens: subscribes a cloud session to the PR, or runs /autofix-pr in a local one.",
+  "author": {
+    "name": "hoiekim"
+  }
+}
