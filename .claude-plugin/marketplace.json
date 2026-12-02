@@ -9,6 +9,11 @@
       "name": "reviewoie-loop",
       "source": "./plugins/reviewoie-loop",
       "description": "When PR auto-fix is turned on for a hoiekim/* pull request, drive it through review by reviewoie: request, wait, address findings, re-request until approved."
+    },
+    {
+      "name": "pr-autofix",
+      "source": "./plugins/pr-autofix",
+      "description": "Turns on PR auto-fix for every pull request Claude opens in a cloud session, so its CI results, comments and reviews come back to the session to fix."
     }
   ]
 }

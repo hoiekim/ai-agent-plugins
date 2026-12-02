@@ -1,0 +1,7 @@
+{
+  "name": "pr-autofix",
+  "description": "Turns on PR auto-fix for every pull request Claude opens in a cloud session, so its CI results, comments and reviews come back to the session to fix.",
+  "author": {
+    "name": "hoiekim"
+  }
+}
