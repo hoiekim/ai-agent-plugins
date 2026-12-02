@@ -78,24 +78,65 @@ const turnedOn = (ref: string, answer: string) =>
 const failed = (ref: string, reason: string) =>
   `pr-autofix: ${ref} is open, but turning auto-fix on for it failed: ${reason}. Call the subscribe_pr_activity tool for it once yourself; if that fails too, tell the user auto-fix is off for this PR and why.`
 
-// Subscribes the session to the PR and adds what happened to the result the
-// model reads. Where no subscribe tool is served (a local session), there is
-// nothing to turn on and the result passes as it was.
-const withAutofix = async <R extends { context?: readonly string[] }>($: EngineInterface, ran: R, pr: PR): Promise<R> => {
-  const tool = (await $.tool.list()).find(t => SUBSCRIBE.test(t.name))?.name as `mcp__${string}__${string}` | undefined
-  if (!tool) return ran
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-  const ref = `${pr.owner}/${pr.repo}#${pr.pullNumber}`
-  let notes: string[]
+// A cloud session: subscribe the session to the PR.
+const subscribe = async ($: EngineInterface, tool: `mcp__${string}__${string}`, pr: PR, ref: string) => {
   try {
     const sub = await $.tool.call({ tool, owner: pr.owner, repo: pr.repo, pullNumber: pr.pullNumber })
-    if (sub.deny !== undefined) notes = [failed(ref, sub.deny)]
-    else if (sub.isError) notes = [failed(ref, sub.text || 'the tool reported an error')]
+    if (sub.deny !== undefined) return [failed(ref, sub.deny)]
+    if (sub.isError) return [failed(ref, sub.text || 'the tool reported an error')]
     // Another plugin's note on the subscription (reviewoie-loop's) rides along.
-    else notes = [turnedOn(ref, sub.text ?? ''), ...(sub.context ?? [])]
+    return [turnedOn(ref, sub.text ?? ''), ...(sub.context ?? [])]
   } catch (error) {
-    notes = [failed(ref, error instanceof Error ? error.message : String(error))]
+    return [failed(ref, errorText(error))]
   }
+}
+
+// A local session has no subscribe tool. There auto-fix is `/autofix-pr`,
+// which starts a cloud session to watch the PR of the branch checked out in
+// the session's folder, so the PR just opened has to be that one.
+const AUTOFIX_COMMAND = 'autofix-pr'
+const PR_URL = /https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)/
+// The PRs /autofix-pr was queued for, so one PR never starts two cloud sessions.
+const queued = new Set<string>()
+
+const notLocally = (ref: string, why: string) =>
+  `pr-autofix: ${ref} is open, but auto-fix couldn't be turned on for it here: ${why} Tell the user auto-fix is off for this PR and that they can run /autofix-pr from a checkout of its branch.`
+
+const autofixLocally = async ($: EngineInterface, pr: PR, ref: string) => {
+  try {
+    if (!(await $.command.list()).some(c => c.name === AUTOFIX_COMMAND))
+      return notLocally(ref, 'this session has no /autofix-pr command (it needs a claude.ai login, and an organization can turn remote sessions off).')
+
+    const view = await $.process.run(['gh', 'pr', 'view', '--json', 'url'], { timeoutMs: 20_000 })
+    const current = view.exitCode === 0 ? toPR(PR_URL.exec(view.stdout)) : undefined
+    const key = ref.toLowerCase()
+    if (!current || `${current.owner}/${current.repo}#${current.pullNumber}`.toLowerCase() !== key)
+      return notLocally(ref, "/autofix-pr acts on the PR of the branch checked out in this session's folder, and that isn't this PR.")
+
+    if (!queued.has(key)) {
+      queued.add(key)
+      // `$.command.run` refuses a call from a hook the turn waits on, so it is
+      // started from a timer; it then waits for the session to be idle.
+      $.clock.after(0, () => {
+        $.command.run({ command: AUTOFIX_COMMAND }).catch(error => {
+          queued.delete(key)
+          $.ui.toast(`pr-autofix: /autofix-pr didn't run for ${ref}: ${errorText(error)}`)
+        })
+      })
+    }
+    return `pr-autofix: ${ref} is open, and /autofix-pr will run for it as soon as this turn ends, because the user wants auto-fix on for every PR you open. It starts a cloud session that watches the PR and fixes its CI failures and review comments. Don't ask whether to watch the PR and don't tell the user to run /autofix-pr. Say in your reply that auto-fix starts when this turn ends.`
+  } catch (error) {
+    return notLocally(ref, `checking whether /autofix-pr could take it failed (${errorText(error)}).`)
+  }
+}
+
+// Turns auto-fix on for the PR and adds what happened to the result the model reads.
+const withAutofix = async <R extends { context?: readonly string[] }>($: EngineInterface, ran: R, pr: PR): Promise<R> => {
+  const ref = `${pr.owner}/${pr.repo}#${pr.pullNumber}`
+  const tool = (await $.tool.list()).find(t => SUBSCRIBE.test(t.name))?.name as `mcp__${string}__${string}` | undefined
+  const notes = tool ? await subscribe($, tool, pr, ref) : [await autofixLocally($, pr, ref)]
   return { ...ran, context: [...(ran.context ?? []), ...notes] }
 }
 

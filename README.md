@@ -6,7 +6,7 @@ marketplace.
 | Plugin | What it does |
 | --- | --- |
 | [`reviewoie-loop`](plugins/reviewoie-loop) | When PR auto-fix is turned on for a `hoiekim/*` PR, request a review from `reviewoie`, wait for it, address the findings and re-request until it approves. |
-| [`pr-autofix`](plugins/pr-autofix) | Turns on PR auto-fix for every PR Claude opens in a cloud session, without asking. |
+| [`pr-autofix`](plugins/pr-autofix) | Turns on PR auto-fix for every PR Claude opens, without asking: subscribes a cloud session to the PR, or runs `/autofix-pr` in a local one. |
 
 ## Install
 

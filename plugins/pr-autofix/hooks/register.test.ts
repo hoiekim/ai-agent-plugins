@@ -6,8 +6,8 @@ type Answer = { result: unknown; text?: string; isError?: true; context?: string
 
 // A cloud session: the subscribe tool is served, and each call to it is recorded.
 // `answers` stands for every other tool the test runs.
-const cloud = (on: Parameters<TestBody>[1], answers: (e: { tool: string; command?: unknown }) => Answer, subscribed: unknown[] = [], tools = [SUBSCRIBE]) => {
-  on('tool.list', () => ({ value: tools.map(name => ({ name, description: '', mcp: name.startsWith('mcp__') })) }))
+const cloud = (on: Parameters<TestBody>[1], answers: (e: { tool: string; command?: unknown }) => Answer, subscribed: unknown[] = []) => {
+  on('tool.list', () => ({ value: [{ name: SUBSCRIBE, description: '', mcp: true }] }))
   on('tool.call', (_, e) => {
     if (e.tool !== SUBSCRIBE) return answers(e)
     const { tool, tool_use_id, ...args } = e as Record<string, unknown>
@@ -108,16 +108,6 @@ test("a GitHub MCP server's create_pull_request turns auto-fix on", async ($, on
 
   expect(subscribed).toEqual([{ owner: 'hoiekim', repo: 'turnip-ios', pullNumber: 330 }])
   expect(ran.context?.[0]).toContain('auto-fix is on for hoiekim/turnip-ios#330')
-})
-
-test('a session with no subscribe tool (a local one) is left as it was', async ($, on) => {
-  const subscribed = cloud(on, () => ({ result: {}, text: CREATED('hoiekim', 'budget', 9) }), [], ['Bash'])
-
-  const ran = await $.tool.call({ tool: 'Bash', command: 'gh api repos/hoiekim/budget/pulls -f title=t -f head=h -f base=main' })
-
-  expect(subscribed).toEqual([])
-  expect(ran.context).toBeUndefined()
-  expect(ran.text).toBe(CREATED('hoiekim', 'budget', 9))
 })
 
 test('a failed subscription tells the model to try once and then tell the user', async ($, on) => {
