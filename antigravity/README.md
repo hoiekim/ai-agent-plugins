@@ -22,8 +22,9 @@ cloud and local environments.
 - **Triggering:** Antigravity uses skill matching (`SKILL.md` descriptions) rather
   than Claude Code's `tool.call` / `prompt.submit` hook engine.
 - **Waiting for events:** Instead of Claude Code's server-side GitHub webhook
-  subscriptions (`subscribe_pr_activity` / `/autofix-pr`), the skills use
-  Antigravity's `create_trigger` cron check-ins (`*/15 * * * *` with
-  `resume_current_conversation: true`), with a `gh pr checks --watch` / bounded
-  background watcher fallback in local environments where `create_trigger` is
-  unavailable.
+  subscriptions (`subscribe_pr_activity` / `/autofix-pr`), the skills use a
+  bounded background `run_command` watcher (polling `gh` every 2 minutes for up
+  to 90 minutes, waking the session automatically via Antigravity's reactive
+  wakeup as soon as an event arrives). This avoids `create_trigger` permission
+  prompts; `create_trigger` cron check-ins remain available only if explicitly
+  requested by the user.

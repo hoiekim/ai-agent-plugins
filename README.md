@@ -64,6 +64,6 @@ Skills for cloud and local Antigravity environments live under [`antigravity/`](
 | Skill | What it does |
 | --- | --- |
 | [`pr-autofix`](antigravity/skills/pr-autofix/SKILL.md) | Automatically monitors CI and review comments for every PR Antigravity opens (without asking), and hands `hoiekim/*` PRs off to `reviewoie-loop`. |
-| [`reviewoie-loop`](antigravity/skills/reviewoie-loop/SKILL.md) | Drives a `hoiekim/*` PR through automated review by `reviewoie` until approved (up to 6 rounds), using scheduled check-ins or a local watcher. |
+| [`reviewoie-loop`](antigravity/skills/reviewoie-loop/SKILL.md) | Drives a `hoiekim/*` PR through automated review by `reviewoie` until approved (up to 6 rounds), using a bounded background watcher (no trigger permission prompts). |
 
 See [`antigravity/README.md`](antigravity/README.md) for install instructions.
